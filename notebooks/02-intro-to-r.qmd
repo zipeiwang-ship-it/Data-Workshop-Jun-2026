@@ -25,18 +25,37 @@ library(here)
 
 ```{r}
 # your code here
+3 + 5 + 10
+# * = "x" sign in math
+10 * (5 + 1)
+# ** means "to the power of" so 2**10 = 1024
+2 ** 10
+64 / 2 + 2
+64 / (2 + 2)
+# the parentheses (2+2) means that 2+2 = 4 is calculated first, so 64/4 = 16. This is different from 64/2 + 2 where 64/2 = 32 is calculated first, then 32 + 2 = 34. 
 ```
 
 ## Part 2 — Read the data and look at it
 
 ```{r}
-# your code here
+# Define Dataset 2 as "Table_O2" for easy access later
+Table_02 <- read_csv(here("data/instructional_dataset/02_visit_clinical_measurements_UKZN_workshop_2023.csv"))
+#Table_02 has 132 rows and 6 columns, and nugent_score and time_point seem interesting to me
+Table_02
+#To read the column of Table_02 use "glimpse()"
+glimpse(Table_02)
 ```
 
 ## Part 3 — Pull out columns and summarise them
 
 ```{r}
-# your code here
+# Pull out nugent_score column
+Table_02$nugent_score
+#Get the average of the column and data in the column
+mean(Table_02$nugent_score)
+#"na.cm" means that the function can skip over missing datapoint so no error will be flagged
+mean(Table_02$nugent_score, na.cm=TRUE)
+#However, nugent_score didn't have any missing data so no error was flagged
 ```
 
 ## Part 4 — Build something with Pi

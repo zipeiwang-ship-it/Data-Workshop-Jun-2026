@@ -8,12 +8,17 @@ show results with p-values.
 ## Questions to answer as a group
 
 - What biological question is your group most interested in?
+
 - Which variable defines the **groups** you want to compare? (e.g., a
   treatment arm, a clinical category, a baseline status)
+  # Treatment arm
 - Which demographic and baseline variables belong in your Table 1?
+  # days since last sex, birth control, age, and education
 - Which outcome variables are most relevant to your question?
+  # Cytokine levels and qpcr results
 - For each outcome, what kind of comparison makes sense — two independent
   groups, paired measurements, or change over visits?
+  # Cytokine levels 
 - Which `ggpubr` plot best shows that comparison? (boxplot, violin,
   paired-points, line plot…)
 - What does a p-value mean in the context of your comparison? What does it

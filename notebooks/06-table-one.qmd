@@ -30,24 +30,24 @@ For each non-pid column of `table_01` (`arm`, `smoker`, `age`, `education`, `sex
 
 **1. `arm`**
 
-- How will `tbl_summary(by = arm)` summarise it? *Your answer:*
-- What test will `add_p()` pick? *Your answer:*
+- How will `tbl_summary(by = arm)` summarise it? *Your answer:* It will summarise the data into two columns (placebo and treatment)
+- What test will `add_p()` pick? *Your answer:* The test would be t-test or Wilcoxon test for numeric dataset like age, and fisher's exact or chi-squared for categorical data like sex, education and smoker
 
 **2. `smoker`**
 
-- *Your answer (summary, test):*
+- *Your answer (summary, test):* (n(%), fishers exact)
 
 **3. `age`**
 
-- *Your answer (summary, test):*
+- *Your answer (summary, test):* (mean(SD), t-test)
 
 **4. `education`**
 
-- *Your answer (summary, test):*
+- *Your answer (summary, test):* (n(%), fisher exact)
 
 **5. `sex`**
 
-- *Your answer (summary, test):*
+- *Your answer (summary, test):* (n(%), fisher exact)
 
 ## Part 2 — Build
 
@@ -63,22 +63,48 @@ table_01 |>
 ```{r}
 # step 2: add p-values
 # (modify the previous chunk by adding `|> add_p()`)
+table_01 |>
+  select(-pid, -sex) |>
+  tbl_summary(by = arm) |>
+  add_p()
 ```
 
 ```{r}
 # step 3: override age to mean (SD) + t-test
 # statistic = list(age ~ "{mean} ({sd})")
 # test = list(age ~ "t.test")
-```
+table_01 |>
+  select(-pid, -sex) |>
+  tbl_summary(by = arm,
+    statistic = list(age ~ "{mean}({sd})"), 
+    digits = list(age ~ 1))|>
+  add_p(test = list(age ~ "t.test"))
 
-```{r}
 # step 4: polish
 # add `|> add_overall() |> bold_labels() |> modify_header(label ~ "**Characteristic**")`
+table_01_summary <- table_01 |>
+  select(-pid, -sex) |>
+  tbl_summary(by = arm,
+    statistic = list(age ~ "{mean}({sd})"), 
+    digits = list(age ~ 1))|>
+  add_p(test = list(age ~ "t.test")) |>
+  add_overall() |>
+  bold_labels() |>
+  modify_header(label ~ "**Characteristics**")
 ```
 
 ## Part 3 — Reach (optional)
 
 ```{r}
 # reach: same table, but by = smoker instead of by = arm
+table_01 |> 
+  select(-pid, -sex) |>
+  tbl_summary(by = smoker,
+    statistic = list(age ~ "{mean}({sd})"),
+    digits = list(age ~ 1)) |>
+  add_p(test = list(age ~ "t.test")) |>
+  add_overall() |>
+  bold_labels() |>
+  modify_header(label ~ "**Characteristics**")
 # what question is this table now answering?
 ```
