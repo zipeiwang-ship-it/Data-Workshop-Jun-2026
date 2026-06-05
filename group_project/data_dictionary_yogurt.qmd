@@ -1,0 +1,295 @@
+---
+title: "Group A — Yogurt Study Data Dictionary"
+subtitle: "What each dataset contains and what every column means"
+format:
+  html:
+    toc: true
+    code-fold: true
+    embed-resources: true
+editor: source
+---
+
+```{r setup, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(here)
+library(ggplot2)
+library(gtsummary)
+library(ggpubr)
+library(ggbeeswarm)
+library(lme4)
+```
+
+```{r paths, message=FALSE, warning=FALSE}
+data_dir <- "data/group_a_yogurt"
+#Define the date as data_dir
+```
+
+---
+
+## File 1: Sample IDs (`00_sample_ids_yogurt.csv`)
+
+```{r file1, message=FALSE, warning=FALSE}
+#Define the first table as sample_ids
+sample_ids <- read_csv(file.path(data_dir, "00_sample_ids_yogurt.csv"))
+#Show a quick summary of the table. Show column as rows and datapoints
+glimpse(sample_ids)
+```
+
+**What one row represents:**  
+One **sample** — a single visit from one participant at one time point
+(baseline or after antibiotics). Each participant appears twice (once per time
+point), giving 102 total samples.
+
+**Columns:**
+
+| Column | Type | Meaning |
+|--------|------|---------|
+| `pid` | character | Participant ID (e.g. `pid_25`). Used to link to metadata. |
+| `time_point` | character | `baseline` = before antibiotics, `after_antibiotic` = after the course of antibiotics. |
+| `arm` | character | Study group: `yogurt` (ate yogurt during antibiotics) or `unchanged_diet` (no dietary change). |
+| `sample_id` | character | Unique ID for this specific sample (e.g. `UNCH001`, `YOG002`). Used to link to the qPCR and Luminex results. `UNCH` = unchanged diet, `YOG` = yogurt. |
+
+---
+
+## File 2: Participant Metadata (`01_participant_metadata_yogurt.csv`)
+
+```{r file2, message=FALSE, warning=FALSE}
+#Define the second table as metadata
+metadata <- read_csv(file.path(data_dir, "01_participant_metadata_yogurt.csv"))
+#Show a quick summary of the table. Show column as rows and datapoints
+glimpse(metadata)
+```
+
+**What one row represents:**  
+One **participant** — their demographic and behavioural information. There are
+51 participants, each appearing once.
+
+**Columns:**
+
+| Column | Type | Meaning |
+|--------|------|---------|
+| `pid` | character | Participant ID. Links to the sample IDs table. |
+| `arm` | character | Which study group they were assigned to (`yogurt` or `unchanged_diet`). |
+| `days_since_last_sex` | double | Number of days since the participant last had sexual intercourse at enrolment. |
+| `birth_control` | character | Type of hormonal contraception used: `no hormonal birth control` or `Depoprovera` (a progestin-only injectable). |
+| `age` | double | Age in years. |
+| `education` | character | Highest education level: `less than grade 9`, `grade 10-12, not matriculated`, `grade 10-12, matriculated`, or `post-secondary`. |
+| `sex` | character | All participants are `female`. |
+
+```{r file2-summary, message=FALSE, warning=FALSE}
+# Quick summary of participant demographics by arm
+# Grouped by arm so the number of rows reduce to two
+# Summarise the groups by the number of participants in each arm, the mean age of each arm, the mean days since sex, and if there is missing datapoint, it skips.
+metadata |>
+  group_by(arm) |>
+  summarise(
+    n = n(),
+    mean_age = mean(age, na.rm = TRUE),
+    mean_days_since_sex = mean(days_since_last_sex, na.rm = TRUE))
+# .groups = "drop" make sure that it ungroup for downstream application
+# Useless in this case, since the table is not saved. Likely a common function but not necessary.
+```
+
+---
+
+## File 3: qPCR Results (`02_qpcr_results_yogurt.csv`)
+
+```{r file3, message=FALSE, warning=FALSE}
+#Define the third table as qpcr
+qpcr <- read_csv(file.path(data_dir, "02_qpcr_results_yogurt.csv"))
+#Show a quick summary of the table. Show column as rows and datapoints
+glimpse(qpcr)
+```
+
+**What one row represents:**  
+One **sample's bacterial quantification** — how much total bacteria and two
+key *Lactobacillus* species were found in that sample by quantitative PCR
+(qPCR). qPCR is a lab technique that measures the amount of a specific DNA
+sequence in a sample.
+
+**Columns:**
+
+| Column | Type | Meaning |
+|--------|------|---------|
+| `sample_id` | character | Unique sample ID. Links to the sample IDs table. |
+| `qpcr_bacteria` | double | Total bacterial load — the amount of bacterial DNA detected in the sample (measured in arbitrary units / copies per volume). |
+| `qpcr_crispatus` | double | Amount of *Lactobacillus crispatus* detected. A value of `0` means none was detected. *L. crispatus* is generally considered a "good" bacterium linked to a healthy vaginal microbiome. |
+| `qpcr_iners` | double | Amount of *Lactobacillus iners* detected. *L. iners* is another common vaginal *Lactobacillus*, but it's less protective than *L. crispatus* and can be associated with a less stable microbiome. |
+
+```{r file3-summary, message=FALSE, warning=FALSE}
+# Quick peek at the distribution of bacterial loads
+# pct_zero is a function to look at the percentage of zeros in the dataset
+qpcr |>
+  pivot_longer(-sample_id, names_to = "measure", values_to = "value") |>
+  group_by(measure) |>
+  summarise(
+    min = min(value, na.rm = TRUE),
+    median = median(value, na.rm = TRUE),
+    max = max(value, na.rm = TRUE),
+    mean = mean(value, na.rm = TRUE),
+    pct_zero = mean(value == 0, na.rm = TRUE) * 100)
+```
+
+---
+
+## File 4: Luminex Results (`03_luminex_results_yogurt.csv`)
+
+```{r file4, message=FALSE, warning=FALSE}
+luminex <- read_csv(file.path(data_dir, "03_luminex_results_yogurt.csv"))
+glimpse(luminex)
+# Make the data more usable
+luminex_long <- luminex |> select(sample_id, cytokine, conc) |> group_by(sample_id) |> pivot_wider(names_from = cytokine, values_from = conc)
+print(luminex)
+```
+
+**What one row represents:**  
+One **cytokine measurement** for one sample. The data is in **long format** —
+each sample has 10 rows (one per cytokine), so 102 samples × 10 cytokines = 1020 rows.
+
+Cytokines are small proteins released by cells that act as chemical messengers
+for the immune system. Higher or lower levels can tell us about inflammation
+and immune activity.
+
+**Columns:**
+
+| Column | Type | Meaning |
+|--------|------|---------|
+| `sample_id` | character | Unique sample ID. Links to the sample IDs table. |
+| `cytokine` | character | Name of the cytokine being measured. There are 10: `IL-1a`, `IL-1b`, `IL-6`, `IL-8`, `IL-10`, `TNFa`, `IFN-Y`, `IP-10`, `MIG`, `MIP-3a`. |
+| `conc` | double | Measured concentration of the cytokine (in pg/mL, or similar units). |
+| `limits` | character | Whether the concentration was `within limits` (reliable measurement) or `out of range` (below the detection limit or above the upper limit of the assay). |
+
+```{r file4-summary, message=FALSE, warning=FALSE}
+# Which cytokines are measured and how often they're within vs out of range
+luminex_summary <- luminex |>
+  count(cytokine, limits) |>
+  pivot_wider(names_from = limits, values_from = n, values_fill = 0)
+# Show the full table
+print(luminex_summary)
+```
+
+---
+
+## How the tables connect
+
+```{r relationships, message=FALSE, warning=FALSE}
+# Join sample info + metadata + qPCR + Luminex into one big table
+# suffix = c() is to give a unique name to the column as both sample_ids and metadata have arm column but different information. 
+full_data <- sample_ids |>
+  left_join(metadata, by = "pid", suffix = c("_sample", "_meta")) |>
+  left_join(qpcr, by = "sample_id") |>
+  left_join(luminex, by = "sample_id")
+
+full_data |>
+  select(pid, time_point, arm_sample, sample_id, age, birth_control,
+         qpcr_bacteria, cytokine, conc) |>
+  head(10)
+
+luminex_total <- full_data |> 
+  select(sample_id, arm_sample, time_point, cytokine, conc) |> 
+  pivot_wider(names_from = cytokine, values_from = conc)
+
+print(luminex_total)
+```
+
+The four tables connect through two key IDs:
+
+1. **`pid`** — joins `sample_ids` ↔ `participant_metadata` (participant info)
+2. **`sample_id`** — joins `sample_ids` ↔ `qpcr_results` ↔ `luminex_results`
+   (lab results for each sample)
+
+This is a **many-to-many relationship** at the cytokine level: one sample has
+many cytokine rows, so when you join everything together, each pid ×
+time_point × cytokine combination gets its own row.
+
+```{r table_01}
+metadata |>
+  select(-pid, -sex) |>
+  tbl_summary(by = arm,
+    statistic = list(
+      age ~ "{mean}({sd})",
+      days_since_last_sex ~ "{mean}({sd})"),
+    digits = list(age ~ 1, days_since_last_sex ~ 1),
+    label = list(days_since_last_sex ~ "Days Since Last Sex", birth_control ~ "Birth Control", age ~ "Age", education ~ "Education")) |>
+  add_p(test = list(age ~ "t.test", days_since_last_sex ~ "t.test")) |>
+  add_overall() |>
+  bold_labels() |>
+  modify_header(
+    stat_1 ~ "**Unchanged Diet**",
+    stat_2 ~ "**Yogurt**",
+    label ~ "**Characteristics**")
+```
+
+## Cytokine analysis: does yogurt affect inflammation?
+
+```{r plot}
+# Build long data for all 10 cytokines
+cytokine_data <- luminex_total |>
+  left_join(sample_ids |> select(sample_id, pid), by = "sample_id") |>
+  select(pid, time_point, arm_sample, `IL-1a`, `IL-6`, `IL-8`, `IP-10`,`MIG`, `MIP-3a`) |>
+  pivot_longer(cols = `IL-1a`:`MIP-3a`, names_to = "cytokine", values_to = "conc")
+
+# Fit a model for each cytokine and pull out the interaction
+# (the interaction term tells us: "does the time effect differ by arm?")
+interaction_table <- cytokine_data |>
+  group_by(cytokine) |>
+  group_modify(~ {
+    fit <- lm(log(conc) ~ time_point * arm_sample, data = .x)
+    coef_summary <- summary(fit)$coefficients
+    # Row 4 is the interaction term: time_pointbaseline:arm_sampleyogurt
+    tibble(
+      estimate = coef_summary[4, "Estimate"],
+      std_error = coef_summary[4, "Std. Error"],
+      t_value = coef_summary[4, "t value"])
+  })
+
+print(interaction_table, n = 10)
+```
+
+# Facet plot of all cytokines — paired points connecting each participant
+
+```{r plot}
+# Compute paired p-values: compare baseline vs after_antibiotic within each arm
+# Wilcoxon signed-rank test is used (doesn't assume normal distribution)
+pval_table <- cytokine_data |>
+  group_by(cytokine, arm_sample) |>
+  group_modify(~ {
+    paired <- .x |>
+      select(pid, time_point, conc) |>
+      pivot_wider(names_from = time_point, values_from = conc)
+    tibble(p_value = suppressWarnings(
+      wilcox.test(paired$baseline, paired$after_antibiotic,
+                  paired = TRUE)$p.value
+    ))
+  }) |>
+  mutate(
+    arm_label = recode(arm_sample,
+      "unchanged_diet" = "Unchanged Diet",
+      "yogurt" = "Yogurt"
+    ),
+    label = paste0(arm_label, ": p = ", signif(p_value, 2))
+  ) |>
+  group_by(cytokine) |>
+  summarise(
+    label = paste(label, collapse = "\n"),
+    .groups = "drop" )
+
+cytokine_data |>
+  ggplot(aes(x = time_point, y = conc, colour = arm_sample)) +
+  geom_line(aes(group = pid), colour = "grey50", linewidth = 0.3) +
+  geom_point(size = 1.5, position = position_dodge(width = 0.1)) +
+  facet_wrap(~ cytokine, scales = "free_y", labeller = label_value) +
+  labs(x = "", y = "Concentration (pg/mL)", colour = "Arm") +
+  scale_x_discrete(labels = c("Baseline", "After Antibiotics")) +
+  scale_colour_discrete(labels = c("Unchanged Diet", "Yogurt")) +
+  geom_text(data = pval_table,
+            aes(label = label),
+            x = 1.5, y = Inf, vjust = 2, hjust = 0.5,
+            size = 3, inherit.aes = FALSE) +
+  theme_minimal() +
+  theme(
+    legend.position = "right", legend.title.position = "top",
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    strip.background = element_rect(fill = "grey95", colour = NA)
+  )
+```
